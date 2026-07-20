@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOCK//IN OS V12 - Personalization Engine</title>
+    <style>
+        :root {
+            --bg: #08080c;
+            --card: #121216;
+            --text: #F5F5F7;
+            --muted: #7e7e86;
+            --accent: #FF3B30; /* Nothing Red Default */
+            --border: rgba(255, 255, 255, 0.07);
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --grid-cols: repeat(3, 1fr);
+            --gap-size: 1.25rem;
+            --blur-strength: 20px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: var(--font); }
+        body { background-color: var(--bg); color: var(--text); width: 100vw; height: 100vh; overflow: hidden; position: relative; transition: background 0.3s, color 0.3s; }
+
+        /* Background Visual Engines */
+        .bg-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: 0.35;
+        }
+        .bg-dots { background-image: radial-gradient(var(--border) 1.5px, transparent 1.5px); background-size: 24px 24px; }
+        .bg-lines { background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 40px 40px; }
+        .bg-none { background: none; }
+
+        /* Top Header Area */
+        .system-top-ribbon {
+            position: fixed; top: 0; left: 0; width: 100%; height: 40px; padding: 0 1.5rem;
+            display: flex; justify-content: space-between; align-items: center; z-index: 9999;
+            background: rgba(8, 8, 12, 0.8); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); font-size: 0.8rem; font-weight: 600;
+        }
+        .ribbon-clock { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+        .ribbon-clock::before { content: ''; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+
+        /* THE TRUE RETRO NOTHING DOT-MATRIX TICKER */
+        .dot-matrix-container {
+            background: #000000; border: 2px solid var(--border); border-radius: var(--radius-md);
+            padding: 1rem 2rem; margin-bottom: 1.5rem; position: relative; overflow: hidden;
+            display: flex; align-items: center; justify-content: center; min-height: 75px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.9);
+        }
+        .dot-matrix-display {
+            font-family: "Courier New", Courier, monospace; font-size: 1.35rem; color: var(--accent);
+            text-transform: uppercase; letter-spacing: 4px; font-weight: 900;
+            text-shadow: 0 0 8px var(--accent); z-index: 2; text-align: center; line-height: 1.3;
+        }
+        .dot-matrix-hardware-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(rgba(0,0,0,0) 1.2px, #000000 1.8px); background-size: 3px 3px;
+            z-index: 3; pointer-events: none;
+        }
+
+        /* Workspace Spacing Layout Viewport */
+        .workspace-area {
+            position: absolute; top: 40px; left: 0; width: 100%; height: calc(100% - 120px);
+            padding: 1.5rem; display: flex; flex-direction: column; z-index: 10;
+        }
+
+        /* Structural Un-cramped Base Grid Layer */
+        .fixed-matrix-grid {
+            display: grid; grid-template-columns: var(--grid-cols); gap: var(--gap-size);
+            width: 100%; flex: 1; overflow-y: auto; padding-bottom: 5rem; transition: grid-template-columns 0.3s, gap 0.3s;
+        }
+
+        /* Float Plane Layer Overlay */
+        .floating-matrix-canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 20;
+        }
+
+        /* System Card Window Architecture */
+        .window {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: var(--radius-lg); display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15); pointer-events: auto; transition: border-radius 0.2s;
+        }
+        
+        /* Layout State Switches */
+        .window.is-floating {
+            position: absolute; min-width: 300px; min-height: 200px; z-index: 100;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+        }
+        .window.is-fixed {
+            position: relative !important; top: auto !important; left: auto !important;
+            width: 100% !important; height: 100% !important; box-shadow: none;
+        }
+
+        .window-header {
+            background: rgba(255,255,255,0.02); padding: 0.8rem 1.2rem; display: flex;
+            justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border);
+        }
+        .window.is-floating .window-header { cursor: move; }
+        .window-title { font-size: 0.75rem; font-weight: 800; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 0.5rem; }
+        .window-title svg { width: 14px; height: 14px; stroke: var(--accent); }
+        
+        .window-controls { display: flex; gap: 0.5rem; align-items: center; }
+        .ctrl-pill { font-size: 0.65rem; font-weight: 700; color: var(--muted); background: var(--border); padding: 0.15rem 0.4rem; border-radius: 4px; }
+        .ctrl-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--border); transition: background 0.2s; }
+        .window-controls .ctrl-close:hover { background: var(--accent); cursor: pointer; }
+
+        .window-content { padding: 1.25rem; flex: 1; overflow-y: auto; font-size: 0.9rem; line-height: 1.5; }
+
+        /* ColorOS Personalization UI Elements */
+        .custom-section { margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
+        .custom-section:last-child { margin-bottom: 0; border: none; padding-bottom: 0; }
+        .custom-title { font-size: 0.8rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.6rem; }
+        
+        .color-palette-row { display: flex; gap: 0.6rem; margin-top: 0.4rem; }
+        .color-swatch { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+        .color-swatch.active { border-color: var(--text); }
+
+        .settings-grid-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; font-size: 0.85rem; }
+        .settings-grid-row select, .settings-grid-row input[type="range"] { background: #000; border: 1px solid var(--border); color: var(--text); padding: 0.25rem 0.5rem; border-radius: 6px; outline: none; }
+        .settings-grid-row input[type="range"] { padding: 0; cursor: pointer; }
+        
+        /* Custom Switch toggle */
+        .toggle-switch { position: relative; display: inline-block; width: 36px; height: 20px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .toggle-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border); transition: .3s; border-radius: 20px; }
+        .toggle-slider:before { position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: var(--text); transition: .3s; border-radius: 50%; }
+        input:checked + .toggle-slider { background-color: var(--accent); }
+        input:checked + .toggle-slider:before { transform: translateX(16px); }
+
+        /* Internal Component Designs */
+        .dash-row { display: flex; justify-content: space-between; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; font-size: 0.85rem; }
+        .dash-label { color: var(--muted); }
+        .dash-value { font-weight: 700; color: var(--accent); }
+        
+        .bar-container { background: var(--border); height: 6px; border-radius: 3px; overflow: hidden; margin: 0.5rem 0; }
+        .bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.4s; }
+
+        .todo-item { background: rgba(255,255,255,0.01); border: 1px solid var(--border); padding: 0.75rem; border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+        .formula-card { background: rgba(0,0,0,0.15); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 0.6rem; }
+        .formula-math { font-family: monospace; color: var(--accent); font-size: 1.05rem; font-weight: bold; margin-top: 0.25rem; }
+        
+        .term-box { background: #000; font-family: monospace; padding: 0.75rem; border-radius: var(--radius-md); height: 80%; overflow-y: auto; color: #4CD964; font-size: 0.8rem; }
+        .term-input-line { display: flex; background: transparent; border: none; color: #4CD964; font-family: monospace; outline: none; width: 100%; margin-top: 0.5rem; font-size: 0.8rem; }
+        .sticky-note-pad { width: 100%; height: 85%; background: transparent; border: none; color: var(--text); resize: none; outline: none; font-size: 0.95rem; line-height: 1.4; }
+
+        /* Launcher Dock System UI */
+        .system-launcher-dock {
+            position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%);
+            background: rgba(18, 18, 22, 0.7); border: 1px solid var(--border);
+            border-radius: var(--radius-lg); padding: 0.6rem 1.2rem; display: flex; gap: 0.75rem;
+            backdrop-filter: blur(var(--blur-strength)); z-index: 9998; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .dock-icon { width: 40px; height: 40px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-md); display: flex; justify-content: center; align-items: center; cursor: pointer; transition: transform 0.2s, background 0.2s; }
+        .dock-icon svg { width: 18px; height: 18px; stroke: var(--text); transition: stroke 0.2s; }
+        .dock-icon:hover { transform: translateY(-4px); background: var(--border); }
+        .dock-icon:hover svg { stroke: var(--accent); }
+
+        input[type="text"] { background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: var(--text); padding: 0.4rem 0.75rem; border-radius: var(--radius-sm); outline: none; }
+        button { background: var(--text); color: var(--bg); border: none; padding: 0.4rem 1rem; font-weight: 700; border-radius: var(--radius-sm); cursor: pointer; transition: opacity 0.2s; }
+        button:hover { opacity: 0.9; }
+    </style>
+</head>
+<body>
+
+    <div class="bg-layer bg-dots" id="matrix-wallpaper"></div>
+
+    <!-- Operating System Status Bar -->
+    <div class="system-top-ribbon">
+        <div style="letter-spacing: 0.5px; color: var(--muted); font-weight: 700;">MATRIX HYBRID RUNTIME ENGINE V12</div>
+        <div id="jee-countdown-banner" style="color: var(--accent); font-family: monospace; font-weight: bold;">CALCULATING TARGET TIMELINES...</div>
+        <div class="ribbon-clock" id="ribbon-clock-node">00:00 AM</div>
+    </div>
+
+    <!-- Main Workspace Frame -->
+    <div class="workspace-area">
+        
+        <!-- MASSIVE DEDICATED NOTING PHONE STYLE DOT-MATRIX SCREEN -->
+        <div class="dot-matrix-container">
+            <div class="dot-matrix-display" id="dot-matrix-ticker">SYS_STATUS: READY TO LOCK IN. INITIALIZING.</div>
+            <div class="dot-matrix-hardware-overlay"></div>
+        </div>
+
+        <!-- STABLE ARRANGED GRID PORT (Houses Fixed Windows) -->
+        <div class="fixed-matrix-grid" id="fixed-grid-container"></div>
+
+        <!-- OVERLAY CANVAS PLANE (Houses Floating Windows) -->
+        <div class="floating-matrix-canvas" id="floating-canvas-container"></div>
+    </div>
+
+    <!-- ==================== WIDGET ARCHIVE REPOSITORY INDEX ==================== -->
+
+    <!-- SEPARATED DEDICATED CUSTOMIZATION & SETTINGS CONTROL CENTER (ColorOS Style) -->
+    <div class="window" id="win-settings" style="width: 460px; height: 560px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                Control & Personalization Hub
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-settings')"></div></div>
+        </div>
+        <div class="window-content">
+            <!-- ColorOS Customization Subsystem -->
+            <div class="custom-section">
+                <div class="custom-title">🎨 ColorOS Style Accents</div>
+                <div class="color-palette-row">
+                    <div class="color-swatch active" style="background:#FF3B30;" onclick="changeAccentEngineColor('#FF3B30', this)"></div> <!-- Nothing Red -->
+                    <div class="color-swatch" style="background:#00E5FF;" onclick="changeAccentEngineColor('#00E5FF', this)"></div> <!-- Neon Cyan -->
+                    <div class="color-swatch" style="background:#39FF14;" onclick="changeAccentEngineColor('#39FF14', this)"></div> <!-- Neon Green -->
+                    <div class="color-swatch" style="background:#BD00FF;" onclick="changeAccentEngineColor('#BD00FF', this)"></div> <!-- Matrix Purple -->
+                    <div class="color-swatch" style="background:#FF9500;" onclick="changeAccentEngineColor('#FF9500', this)"></div> <!-- Custom Orange -->
+                </div>
+            </div>
+
+            <div class="custom-section">
+                <div class="custom-title">📐 Layout Density & Space Curves</div>
+                <div class="settings-grid-row">
+                    <span>Grid Columns Configuration:</span>
+                    <select onchange="updateGridDensityLayout(this.value)">
+                        <option value="repeat(3, 1fr)">3 Columns (Standard)</option>
+                        <option value="repeat(2, 1fr)">2 Columns (Wide Room)</option>
+                        <option value="repeat(1, 1fr)">1 Column (Single Stack)</option>
+                    </select>
+                </div>
+                <div class="settings-grid-row">
+                    <span>Window Corner Curves:</span>
+                    <input type="range" min="0" max="24" value="16" oninput="updateInterfaceCornerCurves(this.value)">
+                </div>
+                <div class="settings-grid-row">
+                    <span>Workspace Spacing Gap:</span>
+                    <input type="range" min="8" max="32" value="20" oninput="updateGridSpacingGaps(this.value)">
+                </div>
+                <div class="settings-grid-row">
+                    <span>Glassmorphism Blur:</span>
+                    <input type="range" min="0" max="40" value="20" oninput="updateBlurStrength(this.value)">
+                </div>
+                <div class="settings-grid-row">
+                    <span>System Typography Font:</span>
+                    <select onchange="updateSystemFont(this.value)">
+                        <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">Default System Sans</option>
+                        <option value="'Courier New', Courier, monospace">Monospace Terminal</option>
+                        <option value="Georgia, serif">Editorial Serif</option>
+                    </select>
+                </div>
+                <div class="settings-grid-row">
+                    <span>Background Vector Layer:</span>
+                    <select onchange="updateSystemWallpaperEngine(this.value)">
+                        <option value="bg-dots">Digital Matrix Dots</option>
+                        <option value="bg-lines">Structural Blueprint Grid Lines</option>
+                        <option value="bg-none">Pure OLED Pitch Black</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- FEATURE TOGGLES SECTION -->
+            <div class="custom-section">
+                <div class="custom-title">🔌 Optional Feature Modules</div>
+                <div class="settings-grid-row">
+                    <span>🍅 Pomodoro Focus Timer:</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="toggle-feat-pomodoro" checked onchange="toggleFeatureModule('win-pomodoro', this.checked)">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="settings-grid-row">
+                    <span>🎵 Frequency Audio Synth:</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="toggle-feat-ambient" checked onchange="toggleFeatureModule('win-ambient', this.checked)">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="settings-grid-row">
+                    <span>💻 Dev Terminal Shell:</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="toggle-feat-terminal" checked onchange="toggleFeatureModule('win-terminal', this.checked)">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="custom-section">
+                <div class="custom-title">📦 Window Structural Spatial Positions</div>
+                <div class="settings-grid-row"><span>🏠 Matrix Home Info:</span><select onchange="updateLayoutConfig('win-home', this.value)" id="set-win-home"><option value="fixed">Fixed Grid</option><option value="floating">Floating Canvas</option></select></div>
+                <div class="settings-grid-row"><span>✅ Target Objectives:</span><select onchange="updateLayoutConfig('win-todo', this.value)" id="set-win-todo"><option value="fixed">Fixed Grid</option><option value="floating">Floating Canvas</option></select></div>
+                <div class="settings-grid-row"><span>📚 Formula Vault:</span><select onchange="updateLayoutConfig('win-formulas', this.value)" id="set-win-formulas"><option value="fixed">Fixed Grid</option><option value="floating">Floating Canvas</option></select></div>
+                <div class="settings-grid-row"><span>🍅 Focus Pomodoro:</span><select onchange="updateLayoutConfig('win-pomodoro', this.value)" id="set-win-pomodoro"><option value="fixed">Fixed Grid</option><option value="floating">Floating Canvas</option></select></div>
+                <div class="settings-grid-row"><span>📊 Metric Consistency:</span><select onchange="updateLayoutConfig('win-charts', this.value)" id="set-win-charts"><option value="fixed">Fixed Grid</option><option value="floating">Floating Canvas</option></select></div>
+                <div class="settings-grid-row"><span>🧠 Core Brain Load:</span><select onchange="updateLayoutConfig('win-brain', this.value)" id="set-win-brain"><option value="fixed">Fixed Grid</option><option value="floating">Floating Canvas</option></select></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODULE: HOME STATS VIEWPORT -->
+    <div class="window" id="win-home" style="width:380px; height:300px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                Matrix Home Engine
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-home')"></div></div>
+        </div>
+        <div class="window-content">
+            <h3 id="greeting-node" style="margin-bottom: 0.4rem; font-size: 1.15rem;">Core Matrix Online</h3>
+            <p style="font-size: 0.8rem; color: var(--accent); font-style: italic; margin-bottom: 1rem;">Protocol: Clean structure maintains clean execution pathways.</p>
+            
+            <div class="dash-row"><span class="dash-label">Target Tier Goal</span><span class="dash-value">NIT Trichy ECE Core</span></div>
+            <div class="dash-row"><span class="dash-label">RPG Core Rank Level</span><span class="dash-value" id="dash-level">1</span></div>
+            <div class="dash-row"><span class="dash-label">Current Task Streak Track</span><span class="dash-value">5 Days 🔥</span></div>
+        </div>
+    </div>
+
+    <!-- MODULE: TO-DO TARGET QUEUE -->
+    <div class="window" id="win-todo" style="width:380px; height:340px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                Target Objective Queue
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-todo')"></div></div>
+        </div>
+        <div class="window-content">
+            <div style="display:flex; gap:0.4rem; margin-bottom:0.75rem;">
+                <input type="text" id="todo-txt" placeholder="Deploy new focus vector..." style="flex:1;">
+                <button onclick="addNewTodoNode()">Inject</button>
+            </div>
+            <div class="bar-container"><div class="bar-fill" id="todo-progress-bar"></div></div>
+            <div id="todo-render-bucket" style="max-height: 180px; overflow-y:auto;"></div>
+        </div>
+    </div>
+
+    <!-- MODULE: FORMULA ARCHIVE VAULT -->
+    <div class="window" id="win-formulas" style="width:380px; height:340px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                Formula Archive Vault
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-formulas')"></div></div>
+        </div>
+        <div class="window-content">
+            <div id="formula-render-bucket"></div>
+        </div>
+    </div>
+
+    <!-- NEW FEATURE MODULE: POMODORO FOCUS TIMER -->
+    <div class="window" id="win-pomodoro" style="width:360px; height:240px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                Focus Pomodoro Timer
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-pomodoro')"></div></div>
+        </div>
+        <div class="window-content" style="text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+            <div id="pomodoro-timer-display" style="font-family: monospace; font-size: 2.5rem; font-weight: 900; color: var(--accent); letter-spacing: 2px; margin-bottom: 0.5rem;">25:00</div>
+            <div style="font-size: 0.75rem; color: var(--muted); margin-bottom: 1rem;" id="pomodoro-status-text">Mode: Deep Work Block</div>
+            <div style="display: flex; gap: 0.5rem;">
+                <button id="pomodoro-start-btn" onclick="togglePomodoroTimer()">Start Focus</button>
+                <button onclick="resetPomodoroTimer()" style="background: var(--border); color: var(--text);">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODULE: HEATMAP ARCHIVE METRICS -->
+    <div class="window" id="win-charts" style="width:360px; height:240px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                Metric Consistency Arrays
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-charts')"></div></div>
+        </div>
+        <div class="window-content">
+            <div style="display:grid; grid-template-columns: repeat(7, 1fr); gap: 0.4rem; margin-top:0.5rem;">
+                <div style="height:35px; background:var(--accent); border-radius:4px; opacity:0.3"></div>
+                <div style="height:35px; background:var(--accent); border-radius:4px; opacity:0.6"></div>
+                <div style="height:35px; background:var(--accent); border-radius:4px; opacity:0.2"></div>
+                <div style="height:35px; background:var(--accent); border-radius:4px; opacity:0.9"></div>
+                <div style="height:35px; background:var(--accent); border-radius:4px; opacity:0.4"></div>
+                <div style="height:35px; background:var(--accent); border-radius:4px; opacity:0.7"></div>
+                <div style="height:35px; background:var(--accent); border-radius:4px; opacity:1"></div>
+            </div>
+            <p style="font-size:0.75rem; color:var(--muted); margin-top:1rem; text-align:center;">Grid scaling adjustments verified clear.</p>
+        </div>
+    </div>
+
+    <!-- MODULE: CORE COGNITIVE CAPACITY LOAD -->
+    <div class="window" id="win-brain" style="width:360px; height:220px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 3.53-3.04A2.5 2.5 0 0 1 9.5 2z"></path><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-3.53-3.04A2.5 2.5 0 0 0 14.5 2z"></path></svg>
+                Core Cognitive Load
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-brain')"></div></div>
+        </div>
+        <div class="window-content">
+            <div style="display:flex; justify-content:space-between; font-size:0.85rem;"><span class="dash-label">Execution Bandwidth</span><span>96%</span></div>
+            <div class="bar-container"><div class="bar-fill" style="width:96%; background:#4CD964;"></div></div>
+            <p style="font-size:0.75rem; color:var(--muted); margin-top:0.5rem;">System density is configured via isolated spatial adjustments.</p>
+        </div>
+    </div>
+
+    <!-- MODULE: FREQUENCY WAVE INTERFACE -->
+    <div class="window" id="win-ambient" style="width:360px; height:220px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+                Frequency Audio Synth
+            </div>
+            <div class="window-controls"><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-ambient')"></div></div>
+        </div>
+        <div class="window-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+                <div><strong>Brown Wave</strong><p style="font-size:0.7rem; color:var(--muted)">Spatial dampener</p></div>
+                <button id="btn-audio-brown" onclick="toggleAudioSynthesis('brown')">Synthesize</button>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div><strong>White Noise</strong><p style="font-size:0.7rem; color:var(--muted)">Isolation matrix</p></div>
+                <button id="btn-audio-white" onclick="toggleAudioSynthesis('white')">Synthesize</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== FIXED UN-GRIDDABLE EXCEPTION WINDOWS (Always Floating) ==================== -->
+    
+    <!-- DEV COMMAND TERMINAL UNIT (Always Floating) -->
+    <div class="window is-floating" id="win-terminal" style="top:440px; left:40px; width:480px; height:280px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                Dev Terminal Shell
+            </div>
+            <div class="window-controls"><span class="ctrl-pill">FLOATING ONLY</span><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-terminal')"></div></div>
+        </div>
+        <div class="window-content" style="background:#000; padding:0.5rem;">
+            <div class="term-box" id="terminal-log-output">
+                <div>HYBRID RUNTIME SHELL ONLINE...</div>
+                <div>Matrix customization tools mapped. Enter 'help' or 'techfeed'.</div>
+            </div>
+            <input type="text" class="term-input-line" id="terminal-input-field" placeholder=">" onkeypress="executeTerminalLine(event)">
+        </div>
+    </div>
+
+    <!-- SCRATCHPAD NOTEPAD UNIT (Always Floating) -->
+    <div class="window is-floating" id="win-notes" style="top:420px; left:560px; width:360px; height:280px;">
+        <div class="window-header">
+            <div class="window-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                Workspace Scratchpad
+            </div>
+            <div class="window-controls"><span class="ctrl-pill">FLOATING ONLY</span><div class="ctrl-dot ctrl-close" onclick="toggleWinVisibility('win-notes')"></div></div>
+        </div>
+        <div class="window-content">
+            <textarea class="sticky-note-pad" id="scratchpad-node" placeholder="Drop core engineering derivations here..." oninput="cacheNotesText()"></textarea>
+        </div>
+    </div>
+
+    <!-- Operating System Launcher Dock -->
+    <div class="system-launcher-dock" id="launcher-dock-container">
+        <div class="dock-icon" id="dock-btn-settings" title="Settings" onclick="toggleWinVisibility('win-settings')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-home" title="Home" onclick="toggleWinVisibility('win-home')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-todo" title="Objectives" onclick="toggleWinVisibility('win-todo')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-formulas" title="Formulas" onclick="toggleWinVisibility('win-formulas')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-pomodoro" title="Pomodoro" onclick="toggleWinVisibility('win-pomodoro')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-charts" title="Metrics" onclick="toggleWinVisibility('win-charts')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-brain" title="Brain Load" onclick="toggleWinVisibility('win-brain')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 3.53-3.04A2.5 2.5 0 0 1 9.5 2z"></path></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-ambient" title="Audio Synth" onclick="toggleWinVisibility('win-ambient')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-terminal" title="Terminal" onclick="toggleWinVisibility('win-terminal')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+        </div>
+        <div class="dock-icon" id="dock-btn-notes" title="Notes" onclick="toggleWinVisibility('win-notes')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL RUNTIME CONFIG CONTROLLER ---
+        let state = {
+            xp: parseInt(localStorage.getItem('h12_xp')) || 0,
+            level: parseInt(localStorage.getItem('h12_level')) || 1,
+            scratchpad: localStorage.getItem('h12_scratchpad') || '',
+            features: JSON.parse(localStorage.getItem('h12_features')) || {
+                'win-pomodoro': true,
+                'win-ambient': true,
+                'win-terminal': true
+            },
+            layout: JSON.parse(localStorage.getItem('h12_layout')) || {
+                'win-home': 'fixed', 'win-todo': 'fixed', 'win-formulas': 'fixed',
+                'win-pomodoro': 'fixed', 'win-charts': 'fixed', 'win-brain': 'fixed', 
+                'win-ambient': 'fixed', 'win-settings': 'floating'
+            },
+            todoList: JSON.parse(localStorage.getItem('h12_todo')) || [
+                { text: 'Analyze ECE target matrices for Mock Block 1', done: false }
+            ]
+        };
+
+        const displayQuotesList = [
+            "CRITICAL INTEGRATION PROTOCOL: NIT TRICHY IS THE CHOSEN TERMINUS.",
+            "ISOLATE AND BUILD. CUT DOWN INTERRUPT VECTOR LOOPS.",
+            "CHIP ARCHITECTURE DEMANDS ABSOLUTE MATHEMATICAL RADICAL FOCUS.",
+            "THE SYSTEM IS CLEAR. EMPOWER CONTINUOUS MATRIX LOGGING OPERATIONS."
+        ];
+
+        const formulasArray = [
+            { subject: 'Physics', title: 'De Broglie Wave Vector', equ: 'lambda = h / p' },
+            { subject: 'Mathematics', title: 'Euler Identity Form', equ: 'e^(i*pi) + 1 = 0' }
+        ];
+
+        // --- RETRO NOTHING PHONE DOT MATRIX ROTATOR ---
+        function rotateDotMatrixTicker() {
+            const node = document.getElementById('dot-matrix-ticker');
+            node.textContent = displayQuotesList[Math.floor(Math.random() * displayQuotesList.length)];
+        }
+        setInterval(rotateDotMatrixTicker, 10000);
+        rotateDotMatrixTicker();
+
+        // --- HYBRID INTERFACE ARRANGER SYSTEM ENGINE ---
+        function applySystemLayoutEngine() {
+            const gridContainer = document.getElementById('fixed-grid-container');
+            const floatingContainer = document.getElementById('floating-canvas-container');
+
+            Object.keys(state.layout).forEach(winId => {
+                const winEl = document.getElementById(winId);
+                if (!winEl) return;
+
+                const mode = state.layout[winId];
+                const selector = document.getElementById(`set-${winId}`);
+                if(selector) selector.value = mode;
+
+                if (mode === 'fixed') {
+                    winEl.classList.remove('is-floating');
+                    winEl.classList.add('is-fixed');
+                    winEl.style.removeProperty('top');
+                    winEl.style.removeProperty('left');
+                    winEl.style.removeProperty('width');
+                    winEl.style.removeProperty('height');
+                    winEl.style.removeProperty('z-index');
+                    gridContainer.appendChild(winEl);
+                } else {
+                    winEl.classList.remove('is-fixed');
+                    winEl.classList.add('is-floating');
+                    if(!winEl.style.top) {
+                        winEl.style.top = "120px";
+                        winEl.style.left = "160px";
+                    }
+                    floatingContainer.appendChild(winEl);
+                }
+            });
+        }
+
+        function updateLayoutConfig(winId, modeValue) {
+            state.layout[winId] = modeValue;
+            localStorage.setItem('h12_layout', JSON.stringify(state.layout));
+            applySystemLayoutEngine();
+        }
+
+        // --- FEATURE TOGGLE MANAGER ---
+        function applyFeatureToggles() {
+            Object.keys(state.features).forEach(winId => {
+                const isEnabled = state.features[winId];
+                const winEl = document.getElementById(winId);
+                const dockIcon = document.getElementById(`dock-btn-${winId.replace('win-', '')}`);
+                const toggleInput = document.getElementById(`toggle-feat-${winId.replace('win-', '')}`);
+
+                if (toggleInput) toggleInput.checked = isEnabled;
+
+                if (winEl) {
+                    winEl.style.display = isEnabled ? 'flex' : 'none';
+                }
+                if (dockIcon) {
+                    dockIcon.style.display = isEnabled ? 'flex' : 'none';
+                }
+            });
+        }
+
+        function toggleFeatureModule(winId, enabled) {
+            state.features[winId] = enabled;
+            localStorage.setItem('h12_features', JSON.stringify(state.features));
+            applyFeatureToggles();
+        }
+
+        // --- ColorOS STYLE PERSONALIZATION CONTROLLERS ---
+        function changeAccentEngineColor(hex, element) {
+            document.documentElement.style.setProperty('--accent', hex);
+            document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+            element.classList.add('active');
+        }
+
+        function updateGridDensityLayout(val) {
+            document.documentElement.style.setProperty('--grid-cols', val);
+        }
+
+        document.getElementById('win-settings').style.top = "80px";
+        document.getElementById('win-settings').style.left = "400px";
+
+        function updateInterfaceCornerCurves(val) {
+            document.documentElement.style.setProperty('--radius-lg', `${val}px`);
+            document.documentElement.style.setProperty('--radius-md', `${Math.max(val - 6, 4)}px`);
+        }
+
+        function updateGridSpacingGaps(val) {
+            document.documentElement.style.setProperty('--gap-size', `${val / 16}rem`);
+        }
+
+        function updateBlurStrength(val) {
+            document.documentElement.style.setProperty('--blur-strength', `${val}px`);
+        }
+
+        function updateSystemFont(fontVal) {
+            document.documentElement.style.setProperty('--font', fontVal);
+        }
+
+        function updateSystemWallpaperEngine(className) {
+            const wall = document.getElementById('matrix-wallpaper');
+            wall.className = `bg-layer ${className}`;
+        }
+
+        // --- POMODORO TIMER ENGINE ---
+        let pomodoroInterval = null;
+        let pomodoroTimeLeft = 25 * 60;
+        let pomodoroRunning = false;
+
+        function updatePomodoroDisplay() {
+            const mins = Math.floor(pomodoroTimeLeft / 60).toString().padStart(2, '0');
+            const secs = (pomodoroTimeLeft % 60).toString().padStart(2, '0');
+            document.getElementById('pomodoro-timer-display').textContent = `${mins}:${secs}`;
+        }
+
+        function togglePomodoroTimer() {
+            const btn = document.getElementById('pomodoro-start-btn');
+            const statusNode = document.getElementById('pomodoro-status-text');
+
+            if (pomodoroRunning) {
+                clearInterval(pomodoroInterval);
+                pomodoroRunning = false;
+                btn.textContent = "Resume Focus";
+                statusNode.textContent = "Mode: Paused";
+            } else {
+                pomodoroRunning = true;
+                btn.textContent = "Pause";
+                statusNode.textContent = "Mode: Deep Work Block Active";
+                pomodoroInterval = setInterval(() => {
+                    if (pomodoroTimeLeft > 0) {
+                        pomodoroTimeLeft--;
+                        updatePomodoroDisplay();
+                    } else {
+                        clearInterval(pomodoroInterval);
+                        pomodoroRunning = false;
+                        statusNode.textContent = "Block Complete! Take a break.";
+                        btn.textContent = "Start Focus";
+                        pomodoroTimeLeft = 25 * 60;
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetPomodoroTimer() {
+            clearInterval(pomodoroInterval);
+            pomodoroRunning = false;
+            pomodoroTimeLeft = 25 * 60;
+            updatePomodoroDisplay();
+            document.getElementById('pomodoro-start-btn').textContent = "Start Focus";
+            document.getElementById('pomodoro-status-text').textContent = "Mode: Deep Work Block";
+        }
+
+        // --- DRAG INTERACTION MODULES ---
+        let baseZIndexLevel = 500;
+        function bindFloatingDragInteractions() {
+            document.querySelectorAll('.window').forEach(win => {
+                const header = win.querySelector('.window-header');
+                let draggingActive = false;
+                let startOffsetX = 0, startOffsetY = 0;
+
+                win.addEventListener('mousedown', () => {
+                    if (win.classList.contains('is-floating')) {
+                        baseZIndexLevel++;
+                        win.style.zIndex = baseZIndexLevel;
+                    }
+                });
+
+                header.addEventListener('mousedown', (e) => {
+                    if (!win.classList.contains('is-floating') || e.target.classList.contains('ctrl-dot')) return;
+                    draggingActive = true;
+                    startOffsetX = e.clientX - win.offsetLeft;
+                    startOffsetY = e.clientY - win.offsetTop;
+                });
+
+                document.addEventListener('mousemove', (e) => {
+                    if (!draggingActive) return;
+                    let nextCoordsX = e.clientX - startOffsetX;
+                    let nextCoordsY = e.clientY - startOffsetY;
+                    if (nextCoordsY < 40) nextCoordsY = 40;
+                    win.style.left = `${nextCoordsX}px`;
+                    win.style.top = `${nextCoordsY}px`;
+                });
+
+                document.addEventListener('mouseup', () => { draggingActive = false; });
+            });
+        }
+
+        function toggleWinVisibility(id) {
+            const node = document.getElementById(id);
+            node.style.display = node.style.display === 'none' ? 'flex' : 'none';
+        }
+
+        // --- RUNTIME DATA CONTROLS ---
+        function renderTodoQueueNode() {
+            const bucket = document.getElementById('todo-render-bucket');
+            bucket.innerHTML = '';
+            let dones = 0;
+
+            state.todoList.forEach((todo, idx) => {
+                if(todo.done) dones++;
+                const row = document.createElement('div');
+                row.className = 'todo-item';
+                row.innerHTML = `
+                    <span style="${todo.done ? 'text-decoration:line-through; color:var(--muted);' : ''}">${todo.text}</span>
+                    <input type="checkbox" ${todo.done ? 'checked' : ''} onchange="toggleTodoCompletion(${idx})">
+                `;
+                bucket.appendChild(row);
+            });
+
+            const fillNode = document.getElementById('todo-progress-bar');
+            fillNode.style.width = state.todoList.length ? `${(dones / state.todoList.length) * 100}%` : '0%';
+        }
+
+        function addNewTodoNode() {
+            const txt = document.getElementById('todo-txt');
+            if(!txt.value.trim()) return;
+            state.todoList.push({ text: txt.value.trim(), done: false });
+            localStorage.setItem('h12_todo', JSON.stringify(state.todoList));
+            renderTodoQueueNode();
+            txt.value = '';
+        }
+
+        function toggleTodoCompletion(idx) {
+            state.todoList[idx].done = !state.todoList[idx].done;
+            localStorage.setItem('h12_todo', JSON.stringify(state.todoList));
+            renderTodoQueueNode();
+        }
+
+        function cacheNotesText() {
+            localStorage.setItem('h12_scratchpad', document.getElementById('scratchpad-node').value);
+        }
+
+        // --- DEV TERMINAL LINES HANDLER ---
+        function executeTerminalLine(e) {
+            if(e.key !== 'Enter') return;
+            const field = document.getElementById('terminal-input-field');
+            const cmd = field.value.trim().toLowerCase();
+            const outNode = document.getElementById('terminal-log-output');
+            let feedback = `<div>Command '${cmd}' unrecognized. Type 'help'.</div>`;
+
+            if(cmd === 'help') {
+                feedback = `<div>System commands: help, clear, stats, techfeed</div>`;
+            } else if(cmd === 'clear') {
+                outNode.innerHTML = ''; feedback = '';
+            } else if(cmd === 'stats') {
+                feedback = `<div>Cache arrays holding parameters active. Level: ${state.level}</div>`;
+            } else if(cmd === 'techfeed') {
+                feedback = `<div style="color:#5AC8FA">System parameter: CMOS transitions cycle faster when logic matrices use clean ground lines.</div>`;
+            }
+
+            if(feedback) outNode.innerHTML += `<div>> ${field.value}</div>${feedback}`;
+            outNode.scrollTop = outNode.scrollHeight;
+            field.value = '';
+        }
+
+        // --- AMBIENT FREQUENCY SYNTH ENGINE ---
+        let audioCtxNode = null;
+        let runningNoiseBuffers = { brown: null, white: null };
+
+        function toggleAudioSynthesis(type) {
+            if(!audioCtxNode) audioCtxNode = new (window.AudioContext || window.webkitAudioContext)();
+            const btn = document.getElementById(`btn-audio-${type}`);
+
+            if(runningNoiseBuffers[type]) {
+                runningNoiseBuffers[type].stop();
+                runningNoiseBuffers[type] = null;
+                btn.textContent = "Synthesize";
+                btn.style.background = "var(--text)";
+            } else {
+                const size = 2 * audioCtxNode.sampleRate;
+                const buffer = audioCtxNode.createBuffer(1, size, audioCtxNode.sampleRate);
+                const pointer = buffer.getChannelData(0);
+
+                let lastOut = 0.0;
+                for(let i=0; i<size; i++) {
+                    let white = Math.random() * 2 - 1;
+                    if(type === 'brown') {
+                        pointer[i] = (lastOut + (0.02 * white)) / 1.02;
+                        lastOut = pointer[i];
+                        pointer[i] *= 3.5;
+                    } else {
+                        pointer[i] = white * 0.5;
+                    }
+                }
+
+                const source = audioCtxNode.createBufferSource();
+                source.buffer = buffer; source.loop = true;
+                const filter = audioCtxNode.createBiquadFilter();
+                filter.type = 'lowpass'; filter.frequency.value = type === 'brown' ? 380 : 900;
+
+                source.connect(filter); filter.connect(audioCtxNode.destination);
+                source.start();
+                runningNoiseBuffers[type] = source;
+                btn.textContent = "Mute";
+                btn.style.background = "var(--accent)";
+            }
+        }
+
+        // --- HEADER TIMER UPDATES ---
+        function runSystemCountdownTimer() {
+            const diff = new Date('January 24, 2027 09:00:00').getTime() - new Date().getTime();
+            if(diff > 0) {
+                document.getElementById('jee-countdown-banner').textContent = `JEE INTERCEPT: ${Math.floor(diff/86400000)} DAYS UNTIL MATRIX LAUNCH`;
+            }
+            const now = new Date();
+            let hr = now.getHours();
+            const min = now.getMinutes().toString().padStart(2, '0');
+            document.getElementById('ribbon-clock-node').textContent = `${hr % 12 || 12}:${min} ${hr >= 12 ? 'PM' : 'AM'}`;
+        }
+        setInterval(runSystemCountdownTimer, 1000);
+
+        // --- LIFE SYNC RUNTIME CONTEXT INJECTS ---
+        window.onload = () => {
+            applySystemLayoutEngine();
+            applyFeatureToggles();
+            bindFloatingDragInteractions();
+            renderTodoQueueNode();
+            runSystemCountdownTimer();
+            updatePomodoroDisplay();
+            
+            // Render Formulas
+            const formulaBucket = document.getElementById('formula-render-bucket');
+            formulasArray.forEach(f => {
+                formulaBucket.innerHTML += `
+                    <div class="formula-card">
+                        <div style="font-size:0.65rem; color:var(--accent); font-weight:800;">${f.subject.toUpperCase()}</div>
+                        <div style="font-weight:600; font-size:0.8rem; margin:0.1rem 0;">${f.title}</div>
+                        <div class="formula-math">${f.equ}</div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('scratchpad-node').value = state.scratchpad;
+        };
+    </script>
+</body>
+</html>
